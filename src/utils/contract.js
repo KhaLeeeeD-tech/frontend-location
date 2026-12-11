@@ -1,0 +1,35 @@
+import { jsPDF } from 'jspdf';
+export function downloadContract(r, v) {
+  const d = new jsPDF();
+  const days = Math.max(1, Math.round((new Date(r.end) - new Date(r.start)) / 864e5));
+  const opts = r.options || [];
+  const optTotal = opts.length ? (opts.length * 50 * days) : 0;
+  let y = 46;
+  d.setFillColor(12, 12, 14); d.rect(0, 0, 210, 32, 'F');
+  d.setTextColor(201, 162, 75); d.setFontSize(22); d.text('DRIVE LUXE', 20, 20);
+  d.setTextColor(255, 255, 255); d.setFontSize(10); d.text(`Contrat de location N° ${r.id}`, 190, 20, { align: 'right' });
+  d.setTextColor(30, 30, 30);
+  const sec = (t) => { y += 4; d.setFontSize(12); d.setFont('helvetica', 'bold'); d.setTextColor(160, 120, 30); d.text(t, 20, y); d.setDrawColor(201, 162, 75); d.line(20, y + 2, 190, y + 2); y += 9; d.setTextColor(30, 30, 30); };
+  const row = (k, val) => { d.setFontSize(10); d.setFont('helvetica', 'bold'); d.text(k, 20, y); d.setFont('helvetica', 'normal'); d.text(String(val || '-'), 70, y); y += 6.5; };
+  sec('Locataire');
+  row('Nom', r.customer); row('CIN', r.cin); row('Permis de conduire N°', r.permis); row('Email', r.email); row('Téléphone', r.phone);
+  sec('Véhicule');
+  row('Véhicule', `${v?.brand || ''} ${v?.model || ''}`); row('Catégorie', v?.category); row('Carburant / boîte', `${v?.fuel || ''} / ${v?.transmission || ''}`);
+  sec('Période et lieu');
+  row('Départ', r.start); row('Retour', r.end); row('Durée', `${days} jour(s)`);
+  row('Remise du véhicule', r.mode === 'livraison' ? `Livraison - ${r.zone}` : 'À l\'agence');
+  if (r.mode === 'livraison') row('Adresse de livraison', r.address);
+  row('Paiement', r.payment === 'en ligne' ? `En ligne (${r.paymentStatus || 'Payé'})` : 'À l\'agence');
+  sec('Détail du prix');
+  row(`Location (${days} x ${v?.price || 0} DH)`, `${days * (v?.price || 0)} DH`);
+  row('Options', opts.length ? `${opts.length} option(s) : ${optTotal} DH` : 'Aucune');
+  row('Frais de livraison', `${r.deliveryFee || 0} DH`);
+  d.setFont('helvetica', 'bold'); d.setFontSize(12); d.text('TOTAL', 20, y + 2); d.text(`${r.total} DH`, 70, y + 2); y += 12;
+  sec('Conditions');
+  d.setFont('helvetica', 'normal'); d.setFontSize(9);
+  const txt = ['Le locataire s\'engage à restituer le véhicule à la date et au lieu prévus, dans l\'état constaté au départ.', 'Tout retard entraîne une pénalité de 1,5 fois le tarif journalier par jour de retard.', 'Le véhicule est livré avec assurance. Le carburant et les amendes restent à la charge du locataire.', 'Etat et kilométrage au départ : ____________     Au retour : ____________'];
+  txt.forEach((t) => { const l = d.splitTextToSize(t, 170); d.text(l, 20, y); y += 5 * l.length + 2; });
+  y += 14; d.setFont('helvetica', 'bold'); d.text('Signature du locataire', 25, y); d.text('Signature de l\'agence', 135, y);
+  d.rect(20, y + 3, 65, 24); d.rect(130, y + 3, 60, 24);
+  d.save(`contrat-${r.id}.pdf`);
+}
